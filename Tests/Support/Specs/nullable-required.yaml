@@ -1,0 +1,117 @@
+openapi: 3.1.0
+info:
+  title: nullable-required
+  version: "1.0"
+paths:
+  /assignments:
+    post:
+      tags: [assignments]
+      operationId: createAssignment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [slot, traveler_id]
+              properties:
+                slot:
+                  type: integer
+                # required + nullable in an inline request body: encode writes null
+                traveler_id:
+                  type: ["string", "null"]
+                # optional + nullable: encodeIfPresent omits the key
+                note:
+                  type: ["string", "null"]
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                "$ref": "#/components/schemas/party_preset"
+components:
+  schemas:
+    traveler:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+      required:
+        - id
+    traveler_assignment:
+      type: object
+      additionalProperties: false
+      properties:
+        slot:
+          type: integer
+          minimum: 1
+        # required + nullable: encode writes an explicit null
+        traveler_id:
+          type: ["string", "null"]
+        # required + nullable $ref via anyOf: encode writes an explicit null
+        traveler:
+          anyOf:
+            - "$ref": "#/components/schemas/traveler"
+            - type: "null"
+        # optional + nullable: encodeIfPresent omits the key
+        note:
+          type: ["string", "null"]
+        # optional, not nullable: encodeIfPresent omits the key
+        label:
+          type: string
+      required:
+        - slot
+        - traveler_id
+        - traveler
+    party_preset:
+      type: object
+      additionalProperties: false
+      properties:
+        # arrays with nullable items generate as [T?]
+        traveler_ids:
+          type: array
+          items:
+            type: ["string", "null"]
+        slots:
+          type: array
+          items:
+            type: ["integer", "null"]
+        scores:
+          type: array
+          items:
+            type: ["number", "null"]
+        flags:
+          type: array
+          items:
+            type: ["boolean", "null"]
+        travelers:
+          type: array
+          items:
+            anyOf:
+              - "$ref": "#/components/schemas/traveler"
+              - type: "null"
+        # optional array of nullable items
+        optional_ids:
+          type: array
+          items:
+            type: ["string", "null"]
+        # control: non-nullable items stay [T]
+        names:
+          type: array
+          items:
+            type: string
+        assignments:
+          type: array
+          items:
+            "$ref": "#/components/schemas/traveler_assignment"
+      required:
+        - traveler_ids
+        - slots
+        - scores
+        - flags
+        - travelers
+        - names
+        - assignments

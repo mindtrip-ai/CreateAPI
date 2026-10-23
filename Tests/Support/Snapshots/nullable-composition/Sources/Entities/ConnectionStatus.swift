@@ -30,9 +30,9 @@ public struct ConnectionStatus: Codable {
     public func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: StringCodingKey.self)
         try values.encode(id, forKey: "id")
-        try values.encodeIfPresent(errorMessage, forKey: "error_message")
-        try values.encodeIfPresent(requiredSession, forKey: "required_session")
+        try values.encode(errorMessage, forKey: "error_message")
+        try values.encode(requiredSession, forKey: "required_session")
         try values.encodeIfPresent(optionalSession, forKey: "optional_session")
-        try values.encodeIfPresent(oneOfSession, forKey: "one_of_session")
+        try values.encode(oneOfSession, forKey: "one_of_session")
     }
 }

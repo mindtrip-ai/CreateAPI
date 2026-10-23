@@ -39,6 +39,16 @@ final class GenerateTests: GenerateTestCase {
         )
     }
 
+    /// Regression: array items typed `[T, "null"]` must generate as `[T?]` so null
+    /// elements decode, and a required nullable property must encode an explicit
+    /// `null` (`encode`, not `encodeIfPresent`), in entities and request bodies.
+    func testNullableRequired() throws {
+        try snapshot(
+            spec: .nullableRequired,
+            name: "nullable-required"
+        )
+    }
+
     /// Regression: a deprecated type used by a non-deprecated type (here, a `oneOf`
     /// member) must not get `@available(*, deprecated)`, or the referencing type
     /// emits deprecation warnings from its own declaration, decoder, and encoder.

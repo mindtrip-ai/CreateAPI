@@ -12,6 +12,8 @@ indirect enum TypeIdentifier: CustomStringConvertible, Hashable {
     case array(element: TypeIdentifier)
     // Dictionary
     case dictionary(key: TypeIdentifier, value: TypeIdentifier)
+    // Optional, used for nullable array elements (`[String?]`)
+    case optional(wrapped: TypeIdentifier)
 
     // MARK: Helpers
 
@@ -38,6 +40,10 @@ indirect enum TypeIdentifier: CustomStringConvertible, Hashable {
         .array(element: self)
     }
 
+    func asOptional() -> TypeIdentifier {
+        .optional(wrapped: self)
+    }
+
     func asPatchParameter() -> TypeIdentifier {
         .userDefined(name: TypeName("\(self)?")) // TODO: Refactor
     }
@@ -51,6 +57,7 @@ indirect enum TypeIdentifier: CustomStringConvertible, Hashable {
         case .builtin, .userDefined: return self
         case .array(let element): return element.elementType
         case .dictionary(_, let value): return value.elementType
+        case .optional(let wrapped): return wrapped.elementType
         }
     }
 
@@ -61,6 +68,7 @@ indirect enum TypeIdentifier: CustomStringConvertible, Hashable {
         case .userDefined(let name): return name.namespace(namespace)
         case .array(let element): return TypeName("[\(element.identifier(namespace: namespace))]")
         case .dictionary(let key, let value): return TypeName("[\(key): \(value.identifier(namespace: namespace))]")
+        case .optional(let wrapped): return TypeName("\(wrapped.identifier(namespace: namespace))?")
         }
     }
 
@@ -84,6 +92,7 @@ indirect enum TypeIdentifier: CustomStringConvertible, Hashable {
         switch self {
         case .array(let element): return "[\(element)]"
         case .dictionary(let key, let value): return "[\(key): \(value)]"
+        case .optional(let wrapped): return "\(wrapped)?"
         case .userDefined(let name), .builtin(let name): return name.rawValue
         }
     }
@@ -154,6 +163,9 @@ struct Property {
     var nested: Declaration?
     // If the schema is inlined by `allOf`. This is currently used only for the generation of decoders.
     var isInlined: Bool?
+    // In the schema's `required` list. A required nullable property is encoded
+    // with an explicit `null` instead of omitting the key.
+    var isRequired = false
 
     func makingOptional() -> Property {
         var copy = self

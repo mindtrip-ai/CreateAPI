@@ -117,6 +117,8 @@ extension Generator {
         case .dictionary(let key, let value):
             collectTypeNames(from: key, into: &names)
             collectTypeNames(from: value, into: &names)
+        case .optional(let wrapped):
+            collectTypeNames(from: wrapped, into: &names)
         }
     }
 
@@ -867,16 +869,26 @@ extension Generator {
     // MARK: - Typealiases
 
     private func makeTypealiasArray(name: TypeName, info: JSONSchema.CoreContext<JSONTypeFormat.ArrayFormat>, details: JSONSchema.ArrayContext, context: Context) throws -> Declaration {
-        guard let item = details.items else {
+        guard var item = details.items else {
             throw GeneratorError("Missing array item type")
+        }
+        // Nullable items (`type: [T, "null"]`, or `anyOf` of one schema plus
+        // `{type: null}`) generate as `[T?]` so `null` elements decode.
+        var isNullableItem = item.nullable
+        if let inner = nullableCompositionInnerSchema(item) {
+            item = inner
+            isNullableItem = true
+        }
+        func element(_ type: TypeIdentifier) -> TypeIdentifier {
+            isNullableItem ? type.asOptional() : type
         }
         let itemName = TypeIdentifier.userDefined(name: makeNestedElementTypeName(for: name.rawValue, context: context))
         let decl = try _makeDeclaration(name: itemName.name, schema: item, context: context)
         switch decl {
         case let decl as TypealiasDeclaration:
-            return TypealiasDeclaration(name: name, type: decl.type.asArray(), nested: decl.nested)
+            return TypealiasDeclaration(name: name, type: element(decl.type).asArray(), nested: decl.nested)
         default:
-            return TypealiasDeclaration(name: name, type: itemName.asArray(), nested: decl)
+            return TypealiasDeclaration(name: name, type: element(itemName).asArray(), nested: decl)
         }
     }
 
@@ -1002,7 +1014,8 @@ extension Generator {
                             defaultValue: defaultValue,
                             metadata: .init(info),
                             nested: nested,
-                            isInlined: isInlined)
+                            isInlined: isInlined,
+                            isRequired: isRequired)
         }
 
         // TOOD: This can be done faster for primitive types (no makeTypeName)
@@ -1030,7 +1043,8 @@ extension Generator {
         // an optional of the sole non-null member so it generates as `T?` rather than
         // hitting the unsupported `.null` case.
         if let nullableInner = nullableCompositionInnerSchema(schema) {
-            let property = try makeProperty(key: key, schema: nullableInner, isRequired: false, in: context, isInlined: isInlined)
+            var property = try makeProperty(key: key, schema: nullableInner, isRequired: false, in: context, isInlined: isInlined)
+            property.isRequired = isRequired
             return property.makingOptional()
         }
 
