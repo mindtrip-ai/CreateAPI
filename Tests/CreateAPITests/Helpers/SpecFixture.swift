@@ -12,6 +12,7 @@ struct SpecFixture {
     static let inlining = SpecFixture(name: "inlining", ext: "yaml")
     static let nullableComposition = SpecFixture(name: "nullable-composition", ext: "yaml")
     static let nullableRequired = SpecFixture(name: "nullable-required", ext: "yaml")
+    static let additionalProperties = SpecFixture(name: "additional-properties", ext: "yaml")
     static let deprecatedReferences = SpecFixture(name: "deprecated-references", ext: "yaml")
     static let petstore = SpecFixture(name: "petstore", ext: "yaml")
     static let stripParentNameNestedObjects = SpecFixture(name: "strip-parent-name-nested-objects", ext: "yaml")

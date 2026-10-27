@@ -166,6 +166,10 @@ struct Property {
     // In the schema's `required` list. A required nullable property is encoded
     // with an explicit `null` instead of omitting the key.
     var isRequired = false
+    // An object's keys other than its declared properties, from a typed
+    // `additionalProperties` schema. Decoded from every undeclared key and encoded
+    // back as top-level keys.
+    var isAdditionalProperties = false
 
     func makingOptional() -> Property {
         var copy = self

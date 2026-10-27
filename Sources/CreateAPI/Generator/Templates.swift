@@ -247,7 +247,7 @@ final class Templates {
             return "self.\($0.name.accessor) = \($0.name)\(defaultValue)"
         }.joined(separator: "\n")
         let arguments = properties.map {
-            "\($0.name): \($0.type)\($0.isOptional ? "? = nil" : "")"
+            "\($0.name): \($0.type)\($0.isAdditionalProperties ? " = [:]" : $0.isOptional ? "? = nil" : "")"
         }.joined(separator: ", ")
         return """
         \(access)init(\(arguments)) {
@@ -282,8 +282,25 @@ final class Templates {
 
     func decode(properties: [Property], isUsingCodingKeys: Bool) -> String {
         properties
-            .map { decode(property: $0, isUsingCodingKeys: isUsingCodingKeys) }
+            .map {
+                $0.isAdditionalProperties
+                    ? decodeAdditionalProperties($0, declaredKeys: properties.filter { !$0.isAdditionalProperties }.map(\.key))
+                    : decode(property: $0, isUsingCodingKeys: isUsingCodingKeys)
+            }
             .joined(separator: "\n")
+    }
+
+    /// Decodes every key the object doesn't declare into its additional properties.
+    ///
+    ///     self.additionalProperties = try values.allKeys.filter { !["id"].contains($0.stringValue) }
+    ///         .reduce(into: [:]) { $0[$1.stringValue] = try values.decode(String.self, forKey: $1) }
+    func decodeAdditionalProperties(_ property: Property, declaredKeys: [String]) -> String {
+        guard case .dictionary(_, let value) = property.type else { return "" }
+        let keys = declaredKeys.map { "\"\($0)\"" }.joined(separator: ", ")
+        return """
+        self.\(property.name.accessor) = try values.allKeys.filter { ![\(keys)].contains($0.stringValue) }
+            .reduce(into: [:]) { $0[$1.stringValue] = try values.decode(\(value).self, forKey: $1) }
+        """
     }
 
     /// Generates a decode statement.
@@ -460,6 +477,9 @@ final class Templates {
 
     func encode(properties: [Property]) -> String {
         let contents = properties.map {
+            if $0.isAdditionalProperties {
+                return "for (key, value) in \($0.name.rawValue) { try values.encode(value, forKey: StringCodingKey(string: key)) }"
+            }
             let encode = $0.isOptional && !$0.isRequired ? "encodeIfPresent" : "encode"
             let getter = $0.name.rawValue == "values" ? "self.values" : $0.name.rawValue
             return "try values.\(encode)(\(getter), forKey: \"\($0.key)\")"

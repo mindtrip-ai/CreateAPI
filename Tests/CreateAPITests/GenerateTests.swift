@@ -49,6 +49,16 @@ final class GenerateTests: GenerateTestCase {
         )
     }
 
+    /// An object with declared properties and a typed `additionalProperties` generates as an entity whose
+    /// undeclared keys decode into `additionalProperties` and encode back as top-level keys. Untyped
+    /// additional properties add nothing.
+    func testAdditionalProperties() throws {
+        try snapshot(
+            spec: .additionalProperties,
+            name: "additional-properties"
+        )
+    }
+
     /// Regression: a deprecated type used by a non-deprecated type (here, a `oneOf`
     /// member) must not get `@available(*, deprecated)`, or the referencing type
     /// emits deprecation warnings from its own declaration, decoder, and encoder.

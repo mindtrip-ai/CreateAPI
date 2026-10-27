@@ -1,0 +1,55 @@
+openapi: 3.1.0
+info:
+  title: additional-properties
+  version: "1.0"
+paths:
+  /travelers:
+    get:
+      tags: [travelers]
+      operationId: getTravelers
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [travelers]
+                properties:
+                  travelers:
+                    type: array
+                    items:
+                      "$ref": "#/components/schemas/traveler"
+components:
+  schemas:
+    day:
+      type: object
+      required: [year, month, day]
+      properties:
+        year: {type: integer}
+        month: {type: integer}
+        day: {type: integer}
+    # Declared properties plus typed additional properties: an entity whose
+    # undeclared keys decode into `additionalProperties: [String: String]`.
+    traveler:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string}
+        date_of_birth: {"$ref": "#/components/schemas/day"}
+      additionalProperties:
+        type: string
+    # Typed additional properties of a referenced type.
+    calendar:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+      additionalProperties:
+        "$ref": "#/components/schemas/day"
+    # Untyped additional properties add nothing: the entity keeps only its declared properties.
+    free_form:
+      type: object
+      properties:
+        name: {type: string}
+      additionalProperties: true

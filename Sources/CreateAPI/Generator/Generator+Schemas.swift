@@ -596,6 +596,16 @@ extension Generator {
         entity.properties = try makeInlineProperties(for: name, object: details, context: context)
             .filter { !$0.type.isVoid }
             .removingDuplicates(by: \.name) // Sometimes Swifty bool names create dups
+        if let additional = try makeAdditionalProperties(key: name.rawValue, details: details, context: context) {
+            entity.properties.append(Property(
+                name: PropertyName("additionalProperties"),
+                type: .dictionary(value: additional.type),
+                isOptional: false,
+                key: "",
+                nested: additional.nested,
+                isAdditionalProperties: true
+            ))
+        }
         entity.protocols = getProtocols(for: entity, context: context)
 
         return entity
@@ -696,6 +706,10 @@ extension Generator {
             }
             return AdditionalProperties(type: .dictionary(value: .anyJSON), info: info)
         case .b(let schema):
+            // When the object also has declared properties, its other keys go in the entity's `additionalProperties`.
+            if try makeAdditionalProperties(key: key, details: details, context: context) != nil {
+                return nil
+            }
             let nestedTypeName = makeNestedElementTypeName(for: key, context: context)
             let decl = try _makeDeclaration(name: nestedTypeName, schema: schema, context: context)
             switch decl {
@@ -705,6 +719,31 @@ extension Generator {
                 return AdditionalProperties(type: .dictionary(value: .userDefined(name: nestedTypeName)), info: info, nested: decl)
             }
         }
+    }
+
+    /// Objects with both properties and a typed `additionalProperties` schema generate as an entity whose undeclared
+    /// keys decode into an `additionalProperties` dictionary. This needs the generated `init(from:)` and
+    /// `encode(to:)` over `StringCodingKey`, so with other coding options they still generate as a dictionary.
+    private var supportsAdditionalPropertiesOnEntities: Bool {
+        options.entities.optimizeCodingKeys
+            && options.entities.alwaysIncludeDecodableImplementation
+            && options.entities.alwaysIncludeEncodableImplementation
+    }
+
+    /// The value type of an object's typed `additionalProperties`, when it has declared properties too. An untyped
+    /// `additionalProperties` (`true` or `{}`) adds nothing, since its values would be `AnyJSON`.
+    private func makeAdditionalProperties(key: String, details: JSONSchema.ObjectContext, context: Context) throws -> (type: TypeIdentifier, nested: Declaration?)? {
+        guard supportsAdditionalPropertiesOnEntities, !details.properties.isEmpty,
+              case .b(let schema) = details.additionalProperties else {
+            return nil
+        }
+        let nestedTypeName = makeNestedElementTypeName(for: key, context: context)
+        let decl = try _makeDeclaration(name: nestedTypeName, schema: schema, context: context)
+        let additional: (type: TypeIdentifier, nested: Declaration?) = switch decl {
+        case let alias as TypealiasDeclaration: (alias.type, alias.nested)
+        default: (.userDefined(name: nestedTypeName), decl)
+        }
+        return additional.type == .anyJSON ? nil : additional
     }
 
     private func makeDiscriminator(info: JSONSchemaContext, context: Context) throws -> Discriminator? {
