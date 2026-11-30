@@ -575,4 +575,19 @@ final class GenerateOptionsTests: GenerateTestCase {
             """
         )
     }
+
+    func testIndirectProperties() throws {
+        try snapshot(
+            spec: .petstore,
+            name: "indirect-properties",
+            configuration: """
+            generate: [entities]
+            entities:
+              protocols: [Codable, Hashable, Sendable]
+              indirectProperties:
+              - Pet.name
+              - Pet.tag
+            """
+        )
+    }
 }

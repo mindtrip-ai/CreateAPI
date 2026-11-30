@@ -40,6 +40,10 @@ extension Generator {
         var properties = decl.properties
         addNamespacesForConflictsWithNestedTypes(properties: &properties, decl: decl)
         addNamespacesForConflictsWithBuiltinTypes(properties: &properties, decl: decl)
+        for index in properties.indices
+        where options.entities.indirectProperties.contains("\(decl.name.rawValue).\(properties[index].key)") {
+            properties[index].isIndirect = true
+        }
 
         var hasUnknownCase = shouldGenerateUnknownCase(for: decl)
 

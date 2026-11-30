@@ -511,7 +511,10 @@ final class Templates {
             output += comments(for: metadata, name: property.name.rawValue, isProperty: true)
         }
         let isOptional = property.isOptional && property.defaultValue == nil
-        output += "\(access)\(isReadonly ? "let" : "var") \(property.name): \(property.type)\(isOptional ? "?" : "")"
+        if property.isIndirect {
+            output += "@Indirect "
+        }
+        output += "\(access)\(isReadonly && !property.isIndirect ? "let" : "var") \(property.name): \(property.type)\(isOptional ? "?" : "")"
         return output
     }
 
@@ -1009,6 +1012,47 @@ struct StringCodingKey: CodingKey, ExpressibleByStringLiteral {
 
     init(stringLiteral value: String) {
         self.string = value
+    }
+}
+"""
+
+let indirect = """
+/// Stores a value in an immutable heap box, so the property is pointer-sized whatever the size of the value.
+/// Setting the value replaces the box, so copies of the enclosing struct never share changes.
+@propertyWrapper
+public struct Indirect<Value> {
+    private final class Box {
+        let value: Value
+
+        init(_ value: Value) {
+            self.value = value
+        }
+    }
+
+    private var box: Box
+
+    public init(wrappedValue: Value) {
+        box = Box(wrappedValue)
+    }
+
+    public var wrappedValue: Value {
+        get { box.value }
+        set { box = Box(newValue) }
+    }
+}
+
+// The box is never mutated after it's made.
+extension Indirect: @unchecked Sendable where Value: Sendable {}
+
+extension Indirect: Equatable where Value: Equatable {
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.box === rhs.box || lhs.wrappedValue == rhs.wrappedValue
+    }
+}
+
+extension Indirect: Hashable where Value: Hashable {
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(wrappedValue)
     }
 }
 """

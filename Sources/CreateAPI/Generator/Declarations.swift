@@ -170,6 +170,8 @@ struct Property {
     // `additionalProperties` schema. Decoded from every undeclared key and encoded
     // back as top-level keys.
     var isAdditionalProperties = false
+    // Listed in `entities.indirectProperties`; declared `@Indirect`.
+    var isIndirect = false
 
     func makingOptional() -> Property {
         var copy = self

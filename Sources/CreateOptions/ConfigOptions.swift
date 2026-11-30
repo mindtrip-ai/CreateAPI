@@ -488,6 +488,31 @@ public struct ConfigOptions: ParsableConfiguration {
         /// </details>
         @Option public var generateFactoryRequiringAllProperties: Set<String> = []
 
+        /// Properties to store out of line, written as `Entity.property` with the property's key in the schema.
+        ///
+        /// A struct stores every property inline, so a struct holding a few large structs is itself large, and so is
+        /// every enum with a case for it. Each listed property is declared `@Indirect`, which keeps the value in a
+        /// heap box and makes the property pointer-sized. The property keeps value semantics.
+        ///
+        /// <details>
+        /// <summary>Examples</summary>
+        ///
+        /// ```yaml
+        /// entities:
+        ///   indirectProperties:
+        ///   - Message.trip
+        /// ```
+        ///
+        /// This generates:
+        /// ```swift
+        /// public struct Message: Codable {
+        ///     @Indirect public var trip: Trip?
+        /// }
+        /// ```
+        ///
+        /// </details>
+        @Option public var indirectProperties: Set<String> = []
+
         /// Controls the behaviour when generating entities from nested `allOf` schemas.
         ///
         /// <details>

@@ -167,6 +167,9 @@ extension Generator {
         extensions.append(GeneratedFile(name: "AnyJSON", contents: templates.anyJSON))
         extensions.append(GeneratedFile(name: "StringCodingKey", contents: stringCodingKey))
         extensions.append(GeneratedFile(name: "OneOfEnum", contents: oneOfEnum))
+        if !options.entities.indirectProperties.isEmpty {
+            extensions.append(GeneratedFile(name: "Indirect", contents: indirect))
+        }
 
         return extensions
     }
