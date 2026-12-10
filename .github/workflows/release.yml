@@ -4,6 +4,17 @@ on:
   release:
     types:
     - created
+  # Rebuilds the bundle for an existing release. It replaces the release's bundle only when
+  # replace is set; otherwise it compares checksums and keeps the build as a run artifact.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build, e.g. 0.4.9
+        required: true
+      replace:
+        description: Replace the release's create-api.artifactbundle.zip with this build
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -12,16 +23,19 @@ jobs:
   release:
     name: Upload Artifact Bundle
     runs-on: macos-15
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
     steps:
     - name: Checkout Repo
       uses: actions/checkout@v4
+      with:
+        ref: ${{ env.TAG }}
 
     - name: Build Artifact Bundle
-      run: make artifactbundle "version=${{ github.event.release.tag_name }}"
+      run: make artifactbundle "version=$TAG"
 
     - name: Check version
-      env:
-        TAG: ${{ github.event.release.tag_name }}
       run: |
         unzip -q create-api.artifactbundle.zip -d "$RUNNER_TEMP/bundle"
         version=$("$RUNNER_TEMP/bundle/create-api.artifactbundle/create-api-macos/bin/create-api" --version)
@@ -30,8 +44,25 @@ jobs:
           exit 1
         fi
 
+    - name: Compare with the release's bundle
+      if: github.event_name == 'workflow_dispatch'
+      run: |
+        built=$(shasum -a 256 create-api.artifactbundle.zip | cut -d' ' -f1)
+        echo "Built: $built" | tee -a "$GITHUB_STEP_SUMMARY"
+        if gh release download "$TAG" -p create-api.artifactbundle.zip -O "$RUNNER_TEMP/released.zip"; then
+          released=$(shasum -a 256 "$RUNNER_TEMP/released.zip" | cut -d' ' -f1)
+          echo "Released: $released" | tee -a "$GITHUB_STEP_SUMMARY"
+        else
+          echo "Released: none" | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Keep the build
+      if: github.event_name == 'workflow_dispatch'
+      uses: actions/upload-artifact@v4
+      with:
+        name: create-api-${{ env.TAG }}
+        path: create-api.artifactbundle.zip
+
     - name: Upload Artifact Bundle
-      env:
-        GH_TOKEN: ${{ github.token }}
-        TAG: ${{ github.event.release.tag_name }}
-      run: gh release upload "$TAG" create-api.artifactbundle.zip
+      if: github.event_name == 'release' || inputs.replace
+      run: gh release upload "$TAG" create-api.artifactbundle.zip --clobber
