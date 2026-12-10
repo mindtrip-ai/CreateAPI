@@ -5,28 +5,33 @@ on:
     types:
     - created
 
+permissions:
+  contents: write
+
 jobs:
   release:
     name: Upload Artifact Bundle
-    runs-on: macos-12
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_13.4.1.app/Contents/Developer
+    runs-on: macos-15
     steps:
-    # Clone the Repo
     - name: Checkout Repo
-      uses: actions/checkout@v3
+      uses: actions/checkout@v4
 
-    # Build the create-api.artifactbundle
     - name: Build Artifact Bundle
-      run: make artifactbundle "version={{ github.event.release.tag_name }}"
+      run: make artifactbundle "version=${{ github.event.release.tag_name }}"
 
-    # Upload it to the release
-    - name: Upload Artifact Bundle
-      uses: actions/upload-release-asset@v1
+    - name: Check version
       env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        upload_url: ${{ github.event.release.upload_url }}
-        asset_path: ./create-api.artifactbundle.zip
-        asset_name: create-api.artifactbundle.zip
-        asset_content_type: application/zip
+        TAG: ${{ github.event.release.tag_name }}
+      run: |
+        unzip -q create-api.artifactbundle.zip -d "$RUNNER_TEMP/bundle"
+        version=$("$RUNNER_TEMP/bundle/create-api.artifactbundle/create-api-macos/bin/create-api" --version)
+        if [[ "$version" != "$TAG" ]]; then
+          echo "::error::create-api --version reports $version, but the release is $TAG"
+          exit 1
+        fi
+
+    - name: Upload Artifact Bundle
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.event.release.tag_name }}
+      run: gh release upload "$TAG" create-api.artifactbundle.zip
